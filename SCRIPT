@@ -1,0 +1,425 @@
+-- ESP Script com UI em LuaU para Roblox
+-- Ambiente privado de testes autorizado
+
+-- Services
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+local CoreGui = game:GetService("CoreGui")
+
+-- Variáveis locais
+local localPlayer = Players.LocalPlayer
+local camera = Workspace.CurrentCamera
+
+-- Estado ESP
+local espEnabled = false
+local espObjects = {}
+
+-- Configurações visuais ESP
+local boxColor = Color3.fromRGB(255, 50, 50)
+local textColor = Color3.fromRGB(255, 255, 255)
+local textSize = 14
+local boxTransparency = 0.6
+
+-- Criar a Interface Gráfica
+local function createESPUI()
+    -- Criar tela de fundo principal
+    local screenGui = Instance.new("ScreenGui")
+    screenGui.Name = "ESP_UIScreen"
+    screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    screenGui.ResetOnSpawn = false
+    screenGui.Parent = CoreGui
+    
+    -- Frame principal
+    local mainFrame = Instance.new("Frame")
+    mainFrame.Name = "MainFrame"
+    mainFrame.Size = UDim2.new(0, 200, 0, 150)
+    mainFrame.Position = UDim2.new(0, 20, 0, 20)
+    mainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+    mainFrame.BackgroundTransparency = 0.2
+    mainFrame.BorderSizePixel = 0
+    
+    -- Cantos arredondados
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 8)
+    corner.Parent = mainFrame
+    
+    -- Sombra
+    local shadow = Instance.new("UIStroke")
+    shadow.Color = Color3.fromRGB(0, 0, 0)
+    shadow.Thickness = 2
+    shadow.Transparency = 0.8
+    shadow.Parent = mainFrame
+    
+    -- Título
+    local title = Instance.new("TextLabel")
+    title.Name = "Title"
+    title.Size = UDim2.new(1, 0, 0, 40)
+    title.Position = UDim2.new(0, 0, 0, 0)
+    title.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+    title.BackgroundTransparency = 0.5
+    title.BorderSizePixel = 0
+    title.Text = "ESP CONTROL"
+    title.TextColor3 = Color3.fromRGB(255, 255, 255)
+    title.TextSize = 18
+    title.Font = Enum.Font.SourceSansBold
+    title.Parent = mainFrame
+    
+    -- Cantos arredondados no título
+    local titleCorner = Instance.new("UICorner")
+    titleCorner.CornerRadius = UDim.new(0, 8)
+    titleCorner.Parent = title
+    
+    -- Botão de toggle ESP
+    local toggleButton = Instance.new("TextButton")
+    toggleButton.Name = "ToggleButton"
+    toggleButton.Size = UDim2.new(0.8, 0, 0, 40)
+    toggleButton.Position = UDim2.new(0.1, 0, 0.4, 0)
+    toggleButton.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+    toggleButton.BorderSizePixel = 0
+    toggleButton.Text = "ESP: OFF"
+    toggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+    toggleButton.TextSize = 16
+    toggleButton.Font = Enum.Font.SourceSansBold
+    toggleButton.AutoButtonColor = true
+    
+    -- Cantos arredondados no botão
+    local buttonCorner = Instance.new("UICorner")
+    buttonCorner.CornerRadius = UDim.new(0, 6)
+    buttonCorner.Parent = toggleButton
+    
+    -- Efeito de hover no botão
+    toggleButton.MouseEnter:Connect(function()
+        toggleButton.BackgroundColor3 = Color3.fromRGB(220, 70, 70)
+    end)
+    
+    toggleButton.MouseLeave:Connect(function()
+        if espEnabled then
+            toggleButton.BackgroundColor3 = Color3.fromRGB(50, 200, 50)
+        else
+            toggleButton.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+        end
+    end)
+    
+    toggleButton.Parent = mainFrame
+    
+    -- Indicador de status
+    local statusLight = Instance.new("Frame")
+    statusLight.Name = "StatusLight"
+    statusLight.Size = UDim2.new(0, 12, 0, 12)
+    statusLight.Position = UDim2.new(0.9, -6, 0.15, -6)
+    statusLight.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+    statusLight.BorderSizePixel = 0
+    
+    local statusCorner = Instance.new("UICorner")
+    statusCorner.CornerRadius = UDim.new(1, 0)
+    statusCorner.Parent = statusLight
+    
+    statusLight.Parent = mainFrame
+    
+    -- Contador de jogadores
+    local playerCountLabel = Instance.new("TextLabel")
+    playerCountLabel.Name = "PlayerCount"
+    playerCountLabel.Size = UDim2.new(0.8, 0, 0, 20)
+    playerCountLabel.Position = UDim2.new(0.1, 0, 0.75, 0)
+    playerCountLabel.BackgroundTransparency = 1
+    playerCountLabel.Text = "Jogadores: 0"
+    playerCountLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+    playerCountLabel.TextSize = 14
+    playerCountLabel.Font = Enum.Font.SourceSans
+    playerCountLabel.TextXAlignment = Enum.TextXAlignment.Left
+    playerCountLabel.Parent = mainFrame
+    
+    -- Atualizar contador de jogadores
+    local function updatePlayerCount()
+        playerCountLabel.Text = "Jogadores: " .. tostring(#Players:GetPlayers())
+    end
+    
+    -- Conectar eventos de jogadores
+    Players.PlayerAdded:Connect(updatePlayerCount)
+    Players.PlayerRemoving:Connect(updatePlayerCount)
+    
+    -- Botão para fechar UI
+    local closeButton = Instance.new("TextButton")
+    closeButton.Name = "CloseButton"
+    closeButton.Size = UDim2.new(0, 24, 0, 24)
+    closeButton.Position = UDim2.new(1, -30, 0, 8)
+    closeButton.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+    closeButton.BorderSizePixel = 0
+    closeButton.Text = "X"
+    closeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+    closeButton.TextSize = 14
+    closeButton.Font = Enum.Font.SourceSansBold
+    
+    local closeCorner = Instance.new("UICorner")
+    closeCorner.CornerRadius = UDim.new(0.5, 0)
+    closeCorner.Parent = closeButton
+    
+    closeButton.Parent = mainFrame
+    
+    -- Fazer a janela arrastável
+    local dragging = false
+    local dragStart = Vector2.new(0, 0)
+    local frameStart = Vector2.new(0, 0)
+    
+    title.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = true
+            dragStart = input.Position
+            frameStart = Vector2.new(mainFrame.Position.X.Offset, mainFrame.Position.Y.Offset)
+        end
+    end)
+    
+    title.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = false
+        end
+    end)
+    
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+            local delta = input.Position - dragStart
+            mainFrame.Position = UDim2.new(
+                0, frameStart.X + delta.X,
+                0, frameStart.Y + delta.Y
+            )
+        end
+    end)
+    
+    mainFrame.Parent = screenGui
+    
+    return {
+        ScreenGui = screenGui,
+        ToggleButton = toggleButton,
+        StatusLight = statusLight,
+        PlayerCountLabel = playerCountLabel,
+        CloseButton = closeButton,
+        UpdatePlayerCount = updatePlayerCount
+    }
+end
+
+-- Função para calcular distância
+local function calculateDistance(targetCharacter)
+    local localCharacter = localPlayer.Character
+    if not localCharacter then return 0 end
+    
+    local localRoot = localCharacter:FindFirstChild("HumanoidRootPart")
+    local targetRoot = targetCharacter:FindFirstChild("HumanoidRootPart")
+    
+    if not localRoot or not targetRoot then return 0 end
+    
+    return math.floor((localRoot.Position - targetRoot.Position).Magnitude)
+end
+
+-- Criar ESP para um jogador
+local function createESP(player)
+    if player == localPlayer then return end
+    if espObjects[player] then return end
+    
+    local espFolder = Instance.new("Folder")
+    espFolder.Name = player.Name .. "_ESP"
+    espFolder.Parent = camera
+    
+    -- Box ESP
+    local box = Instance.new("BoxHandleAdornment")
+    box.Name = "ESP_Box"
+    box.Adornee = nil
+    box.AlwaysOnTop = true
+    box.ZIndex = 1
+    box.Size = Vector3.new(4, 6, 1)
+    box.Color3 = boxColor
+    box.Transparency = boxTransparency
+    box.Visible = false
+    box.Parent = espFolder
+    
+    -- Texto ESP
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "ESP_Text"
+    billboard.Size = UDim2.new(0, 200, 0, 50)
+    billboard.StudsOffset = Vector3.new(0, 3.5, 0)
+    billboard.AlwaysOnTop = true
+    billboard.Adornee = nil
+    billboard.Enabled = false
+    billboard.MaxDistance = 1000
+    billboard.Parent = espFolder
+    
+    local textLabel = Instance.new("TextLabel")
+    textLabel.Name = "Text"
+    textLabel.Size = UDim2.new(1, 0, 1, 0)
+    textLabel.BackgroundTransparency = 1
+    textLabel.Text = player.Name .. "\n0 studs"
+    textLabel.TextColor3 = textColor
+    textLabel.TextSize = textSize
+    textLabel.Font = Enum.Font.SourceSansBold
+    textLabel.TextStrokeTransparency = 0.5
+    textLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
+    textLabel.Parent = billboard
+    
+    -- Armazenar referências
+    espObjects[player] = {
+        folder = espFolder,
+        box = box,
+        billboard = billboard,
+        textLabel = textLabel
+    }
+end
+
+-- Remover ESP de um jogador
+local function removeESP(player)
+    if espObjects[player] then
+        espObjects[player].folder:Destroy()
+        espObjects[player] = nil
+    end
+end
+
+-- Atualizar todos os ESPs
+local function updateESP()
+    for player, esp in pairs(espObjects) do
+        local character = player.Character
+        if character and character:FindFirstChild("HumanoidRootPart") then
+            local rootPart = character.HumanoidRootPart
+            
+            -- Atualizar posições
+            esp.box.Adornee = rootPart
+            esp.box.Visible = espEnabled
+            
+            esp.billboard.Adornee = rootPart
+            esp.billboard.Enabled = espEnabled
+            
+            -- Atualizar texto
+            local distance = calculateDistance(character)
+            esp.textLabel.Text = player.Name .. "\n" .. tostring(distance) .. " studs"
+            
+            -- Cor dinâmica
+            if distance > 100 then
+                esp.box.Color3 = Color3.fromRGB(255, 165, 0)  -- Laranja
+                esp.textLabel.TextColor3 = Color3.fromRGB(255, 165, 0)
+            else
+                esp.box.Color3 = boxColor
+                esp.textLabel.TextColor3 = textColor
+            end
+        else
+            esp.box.Visible = false
+            esp.billboard.Enabled = false
+        end
+    end
+end
+
+-- Alternar ESP
+local function toggleESP(uiElements)
+    espEnabled = not espEnabled
+    
+    if espEnabled then
+        -- Ativar
+        print("[ESP] Ativado via UI")
+        
+        -- Atualizar UI
+        uiElements.ToggleButton.Text = "ESP: ON"
+        uiElements.ToggleButton.BackgroundColor3 = Color3.fromRGB(50, 200, 50)
+        uiElements.StatusLight.BackgroundColor3 = Color3.fromRGB(50, 255, 50)
+        
+        -- Criar ESP para todos os jogadores
+        for _, player in ipairs(Players:GetPlayers()) do
+            createESP(player)
+        end
+    else
+        -- Desativar
+        print("[ESP] Desativado via UI")
+        
+        -- Atualizar UI
+        uiElements.ToggleButton.Text = "ESP: OFF"
+        uiElements.ToggleButton.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+        uiElements.StatusLight.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+        
+        -- Ocultar ESPs mas manter estruturas
+        for _, esp in pairs(espObjects) do
+            esp.box.Visible = false
+            esp.billboard.Enabled = false
+        end
+    end
+end
+
+-- Inicialização principal
+local function initialize()
+    -- Criar UI
+    local uiElements = createESPUI()
+    
+    -- Configurar botão de toggle
+    uiElements.ToggleButton.MouseButton1Click:Connect(function()
+        toggleESP(uiElements)
+    end)
+    
+    -- Configurar botão de fechar
+    uiElements.CloseButton.MouseButton1Click:Connect(function()
+        uiElements.ScreenGui.Enabled = false
+        print("UI minimizada (pode reabrir pelo executor)")
+    end)
+    
+    -- Inicializar contador de jogadores
+    uiElements.UpdatePlayerCount()
+    
+    -- Conectar eventos de jogadores
+    Players.PlayerAdded:Connect(function(player)
+        if espEnabled then
+            createESP(player)
+        end
+        uiElements.UpdatePlayerCount()
+    end)
+    
+    Players.PlayerRemoving:Connect(function(player)
+        removeESP(player)
+        uiElements.UpdatePlayerCount()
+    end)
+    
+    -- Loop de renderização
+    RunService.RenderStepped:Connect(function()
+        if espEnabled then
+            updateESP()
+        end
+    end)
+    
+    -- Atalho de teclado opcional (F5 para mostrar/ocultar UI)
+    UserInputService.InputBegan:Connect(function(input, gameProcessed)
+        if not gameProcessed and input.KeyCode == Enum.KeyCode.F5 then
+            uiElements.ScreenGui.Enabled = not uiElements.ScreenGui.Enabled
+        end
+    end)
+    
+    print("ESP com UI inicializado")
+    print("UI visível - Use o botão para ligar/desligar")
+    print("Pressione F5 para mostrar/ocultar a UI")
+    
+    return uiElements
+end
+
+-- Função de limpeza
+local function cleanup()
+    for player, esp in pairs(espObjects) do
+        removeESP(player)
+    end
+    espObjects = {}
+    espEnabled = false
+end
+
+-- Iniciar o sistema
+local ui = initialize()
+
+-- Interface de controle (para uso externo se necessário)
+return {
+    toggle = function() toggleESP(ui) end,
+    enable = function() 
+        if not espEnabled then 
+            toggleESP(ui) 
+        end 
+    end,
+    disable = function() 
+        if espEnabled then 
+            toggleESP(ui) 
+        end 
+    end,
+    cleanup = cleanup,
+    isEnabled = function() return espEnabled end,
+    showUI = function() ui.ScreenGui.Enabled = true end,
+    hideUI = function() ui.ScreenGui.Enabled = false end
+}
